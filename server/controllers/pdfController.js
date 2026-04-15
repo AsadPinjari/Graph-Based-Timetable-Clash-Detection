@@ -53,22 +53,32 @@ exports.uploadAndParse = async (req, res) => {
  * Generate annotated PDF from current timetable stored in DB
  */
 exports.generateAnnotatedPDF = async (req, res) => {
+  console.log('📄 PDF Gen Request: /generate');
   try {
     const { userId = 'default' } = req.query;
+    console.log('🔍 Finding classes for user:', userId);
     const classes = await Class.find({ userId });
+    console.log(`📊 Found ${classes.length} classes`);
 
     if (classes.length === 0) {
+      console.log('⚠️ No classes found, aborting PDF gen');
       return res.status(400).json({ success: false, message: 'No classes found to generate PDF' });
     }
 
+    console.log('⚡ Detecting clashes...');
     const clashes = detectAllClashes(classes);
+    console.log(`💥 Detected ${clashes.length} clash pairs`);
+    
+    console.log('🛠 Starting generateAnnotatedPDF utility...');
     const pdfBuffer = await generateAnnotatedPDF(classes, clashes);
+    console.log('✅ PDF generated successfully, size:', pdfBuffer.length);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="timetable_clash_report.pdf"');
+    res.setHeader('Content-Disposition', 'inline; filename="timetable_clash_report.pdf"');
     res.setHeader('Content-Length', pdfBuffer.length);
     res.send(pdfBuffer);
   } catch (err) {
+    console.error('❌ PDF Generation Error:', err);
     res.status(500).json({ success: false, message: 'PDF generation failed', error: err.message });
   }
 };
@@ -88,7 +98,7 @@ exports.generateFromData = async (req, res) => {
     const pdfBuffer = await generateAnnotatedPDF(classesWithIds, clashes);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="timetable_annotated.pdf"');
+    res.setHeader('Content-Disposition', 'inline; filename="timetable_annotated.pdf"');
     res.setHeader('Content-Length', pdfBuffer.length);
     res.send(pdfBuffer);
   } catch (err) {

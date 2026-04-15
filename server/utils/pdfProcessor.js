@@ -108,7 +108,9 @@ const extractTimetableFromText = (text) => {
  * @returns {Buffer} PDF binary buffer
  */
 const generateAnnotatedPDF = async (classes, clashes) => {
+  console.log('🏗️ [pdfProcessor] Creating PDF Document...');
   const pdfDoc = await PDFDocument.create();
+  console.log('🏗️ [pdfProcessor] Embedding fonts...');
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
@@ -187,8 +189,13 @@ const generateAnnotatedPDF = async (classes, clashes) => {
     cy -= 20;
     clashes.forEach((clash, i) => {
       if (cy < 60) return; // overflow guard
+      
+      // Sanitize text for standard fonts (remove non-encodable characters)
+      const subjectA = (clash.classA.subject || '').replace(/[^\x00-\x7F]/g, '');
+      const subjectB = (clash.classB.subject || '').replace(/[^\x00-\x7F]/g, '');
+      
       coverPage.drawText(
-        `${i + 1}. ${clash.classA.subject}  ↔  ${clash.classB.subject}  [${clash.day}, ${clash.overlapStart}–${clash.overlapEnd}]`,
+        `${i + 1}. ${subjectA} <-> ${subjectB} [${clash.day}, ${clash.overlapStart}-${clash.overlapEnd}]`,
         { x: 50, y: cy, font: helvetica, size: 9, color: COLOR.BLACK }
       );
       cy -= 16;
@@ -268,7 +275,10 @@ const generateAnnotatedPDF = async (classes, clashes) => {
     const font = isClashing ? helveticaBold : helvetica;
 
     // Cell values
-    const subjectTrunc = (cls.subject || '').length > 22 ? cls.subject.substring(0, 20) + '...' : cls.subject;
+    const subjectRaw = cls.subject || '';
+    const subjectClean = subjectRaw.replace(/[^\x00-\x7F]/g, '');
+    const subjectTrunc = subjectClean.length > 22 ? subjectClean.substring(0, 20) + '...' : subjectClean;
+    
     page.drawText(subjectTrunc || '', { x: COL.subject, y: textY, font, size: 9, color: textColor });
     page.drawText(cls.day || '', { x: COL.day, y: textY, font: helvetica, size: 9, color: textColor });
     page.drawText(cls.startTime || '', { x: COL.start, y: textY, font: helvetica, size: 9, color: textColor });
@@ -276,23 +286,26 @@ const generateAnnotatedPDF = async (classes, clashes) => {
 
     // Status badge
     if (isClashing) {
-      page.drawRectangle({ x: COL.status, y: rowY + 6, width: 55, height: 16, color: COLOR.RED_BORDER, borderColor: COLOR.RED_BORDER, borderWidth: 0.5 });
-      page.drawText('⚠ CLASH', { x: COL.status + 4, y: rowY + 12, font: helveticaBold, size: 8, color: COLOR.WHITE });
+      page.drawRectangle({ x: COL.status, y: rowY + 6, width: 60, height: 16, color: COLOR.RED_BORDER, borderColor: COLOR.RED_BORDER, borderWidth: 0.5 });
+      page.drawText('(!) CLASH', { x: COL.status + 4, y: rowY + 12, font: helveticaBold, size: 8, color: COLOR.WHITE });
     } else {
-      page.drawRectangle({ x: COL.status, y: rowY + 6, width: 44, height: 16, color: COLOR.GREEN_TEXT, borderColor: COLOR.GREEN_BORDER, borderWidth: 0.5 });
-      page.drawText('✓ SAFE', { x: COL.status + 4, y: rowY + 12, font: helveticaBold, size: 8, color: COLOR.WHITE });
+      page.drawRectangle({ x: COL.status, y: rowY + 6, width: 48, height: 16, color: COLOR.GREEN_TEXT, borderColor: COLOR.GREEN_BORDER, borderWidth: 0.5 });
+      page.drawText('OK SAFE', { x: COL.status + 4, y: rowY + 12, font: helveticaBold, size: 8, color: COLOR.WHITE });
     }
   }
 
   // Footer
   const allPages = pdfDoc.getPages();
   allPages.forEach((pg, i) => {
-    pg.drawText(`Page ${i + 1} of ${allPages.length}  •  Timetable Clash Detection System`, {
+    pg.drawText(`Page ${i + 1} of ${allPages.length}  |  Timetable Clash Detection System`, {
       x: 40, y: 20, font: helvetica, size: 8, color: COLOR.GRAY,
     });
   });
 
-  return Buffer.from(await pdfDoc.save());
+  console.log('🏗️ [pdfProcessor] Finalizing PDF...');
+  const pdfBytes = await pdfDoc.save();
+  console.log('🏗️ [pdfProcessor] PDF saved successfully.');
+  return Buffer.from(pdfBytes);
 };
 
 module.exports = {

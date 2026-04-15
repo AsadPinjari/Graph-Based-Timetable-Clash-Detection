@@ -71,15 +71,20 @@ export const healthAPI = {
   check: () => api.get('/health'),
 };
 
-// ─── Utility: trigger PDF download from blob ──────────────────────────────────
+// ─── Utility: open PDF blob in a new browser tab ─────────────────────────────
 
 export const downloadBlob = (blob, filename = 'timetable.pdf') => {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+  const newTab = window.open(url, '_blank');
+  if (!newTab) {
+    // Fallback: force download if popup is blocked
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+  }
+  // Delay revoke so the tab has time to load the PDF
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
 
 export default api;
