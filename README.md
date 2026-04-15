@@ -1,3 +1,4 @@
+# Graph-Based-Timetable-Clash-Detection
 # TimetableIQ — Graph-Based Timetable Clash Detection System
 
 A production-ready full-stack web app that detects scheduling conflicts using **interval graph theory**, **greedy graph coloring**, and **mathematical interval overlap**.
